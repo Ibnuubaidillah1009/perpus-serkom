@@ -20,9 +20,6 @@ class PeminjamanController extends Controller
         ], 200);
     }
 
-    /**
-     * Display personal borrowing history for current logged in user.
-     */
     public function riwayatSaya(Request $request)
     {
         $riwayat = Peminjaman::query()
@@ -49,6 +46,19 @@ class PeminjamanController extends Controller
             'tanggal_pinjam' => 'required|date|date_format:Y-m-d',
             'tanggal_kembali' => 'required|date|date_format:Y-m-d',
         ]);
+
+        $isSudahPinjam = Peminjaman::query()
+            ->where('id_anggota', $request->id_anggota)
+            ->where('id_buku', $request->id_buku)
+            ->where('status', 'Dipinjam')
+            ->exists();
+
+        if ($isSudahPinjam) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Anda masih meminjam buku ini',
+            ], 400);
+        }
 
         $peminjaman = Peminjaman::query()->create([
             'id_anggota' => $request->id_anggota,

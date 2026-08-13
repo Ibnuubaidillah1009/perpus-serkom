@@ -17,7 +17,6 @@ class DashboardController extends Controller
     {
         $totalBuku = Buku::query()->count();
 
-        // Count users with role Peminjam (or Siswa)
         $totalAnggota = User::query()->whereHas('role', function ($query) {
             $query->whereIn(DB::raw('LOWER(nama_role)'), ['peminjam', 'siswa']);
         })->count();
