@@ -17,7 +17,6 @@ export default function PenggunaPage() {
   const [editItem, setEditItem] = useState<User | null>(null);
   
   const [form, setForm] = useState({ 
-    nama: "", 
     username: "", 
     email: "", 
     password: "", 
@@ -54,14 +53,13 @@ export default function PenggunaPage() {
 
   const openCreate = () => {
     setEditItem(null);
-    setForm({ nama: "", username: "", email: "", password: "", alamat: "", no_hp: "", id_role: "" });
+    setForm({ username: "", email: "", password: "", alamat: "", no_hp: "", id_role: "" });
     setModalOpen(true);
   };
 
   const openEdit = (item: User) => {
     setEditItem(item);
     setForm({ 
-      nama: item.nama, 
       username: item.username, 
       email: item.email, 
       password: "", 
@@ -92,7 +90,7 @@ export default function PenggunaPage() {
   };
 
   const handleDelete = async (item: User) => {
-    if (!confirm(`Hapus pengguna "${item.nama}"?`)) return;
+    if (!confirm(`Hapus pengguna "${item.username}"?`)) return;
     try {
       await api.delete(`/pengguna/${item.id}`);
       fetchData();
@@ -102,7 +100,6 @@ export default function PenggunaPage() {
   };
 
   const columns: Column<User>[] = [
-    { key: "nama", header: "Nama" },
     { key: "username", header: "Username" },
     { key: "email", header: "Email" },
     { key: "role", header: "Role", render: (r) => (
@@ -140,10 +137,6 @@ export default function PenggunaPage() {
 
       <FormModal open={modalOpen} onClose={() => setModalOpen(false)} title={editItem ? "Edit Pengguna" : "Tambah Pengguna"}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Nama</label>
-            <input type="text" value={form.nama} onChange={e => setForm(p => ({...p, nama: e.target.value}))} required className={inputCls} />
-          </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">Username</label>

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Pengembalian;
+use App\Models\Peminjaman;
 use Illuminate\Http\Request;
 
 class LaporanController extends Controller
@@ -12,8 +12,8 @@ class LaporanController extends Controller
      */
     public function index()
     {
-        $laporan = Pengembalian::query()
-            ->with(['peminjaman.buku', 'peminjaman.anggota'])
+        $laporan = Peminjaman::query()
+            ->with(['buku', 'anggota'])
             ->latest()
             ->get();
 

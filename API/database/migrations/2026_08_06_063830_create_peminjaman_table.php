@@ -17,7 +17,7 @@ return new class extends Migration
             $table->foreignId('id_buku')->constrained('buku');
             $table->date('tanggal_pinjam');
             $table->date('tanggal_kembali')->nullable();
-            $table->enum('status_pengembalian', ['Dipinjam', 'Dikembalikan'])->default('Dipinjam');
+            $table->enum('status', ['Dipinjam', 'Dikembalikan'])->default('Dipinjam');
         });
     }
 
