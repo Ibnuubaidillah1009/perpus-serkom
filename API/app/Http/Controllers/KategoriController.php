@@ -40,7 +40,10 @@ class KategoriController extends Controller
         }
 
         $request->validate([
-            'nama_kategori' => 'required|string|max:100',
+            'nama_kategori' => 'required|string|unique:kategori_buku,nama_kategori',
+        ], [
+            'nama_kategori.required' => 'Nama kategori wajib di isi.',
+            'nama_kategori.unique' => 'Nama kategori sudah ada.',
         ]);
 
         $kategori = KategoriBuku::create([
