@@ -100,8 +100,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const user = get().user;
     if (!user?.role?.nama_role) return null;
     const role = user.role.nama_role.toLowerCase() as RoleName;
-    // Map "siswa" → "peminjam" for consistent RBAC
-    if (role === "siswa") return "peminjam";
+    if (role === "peminjam") return "peminjam";
+    if (role === "petugas") return "petugas";
     return role;
   },
 }));

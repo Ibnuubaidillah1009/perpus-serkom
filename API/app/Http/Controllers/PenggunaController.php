@@ -28,7 +28,6 @@ class PenggunaController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'nama' => 'required|string|max:100',
             'username' => 'required|string|max:255|unique:pengguna,username',
             'email' => 'required|string|email|max:255|unique:pengguna,email',
             'password' => 'required|string|min:8',
@@ -90,7 +89,6 @@ class PenggunaController extends Controller
         }
 
         $validated = $request->validate([
-            'nama' => 'sometimes|required|string|max:100',
             'username' => 'sometimes|required|string|max:255|unique:pengguna,username,' . $id,
             'email' => 'sometimes|required|string|email|max:255|unique:pengguna,email,' . $id,
             'password' => 'nullable|string|min:8',
@@ -119,21 +117,39 @@ class PenggunaController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
+        // Hanya admin yang boleh menghapus pengguna
+        $actor = $request->user();
+        if ($actor) {
+            $actor->loadMissing('role');
+            $roleName = strtolower($actor->role->nama_role ?? '');
+            if ($roleName !== 'admin') {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Akses ditolak. Hanya Admin yang dapat menghapus pengguna.',
+                ], 403);
+            }
+        }
+
         $pengguna = User::query()->find($id);
 
         if (!$pengguna) {
             return response()->json([
-                'status' => 'error',
+                'status'  => 'error',
                 'message' => 'Pengguna tidak ditemukan',
             ], 404);
         }
 
-        $pengguna->query()->delete();
+        // Hapus data pengembalian & peminjaman milik pengguna ini terlebih dahulu agar tidak terkena foreign key constraint
+        $peminjamanIds = $pengguna->peminjaman()->pluck('id');
+        \DB::table('pengembalian')->whereIn('id_peminjaman', $peminjamanIds)->delete();
+        $pengguna->peminjaman()->delete();
+
+        $pengguna->delete();
 
         return response()->json([
-            'status' => 'success',
+            'status'  => 'success',
             'message' => 'Pengguna berhasil dihapus',
         ], 200);
     }

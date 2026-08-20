@@ -35,6 +35,15 @@ class PeminjamanController extends Controller
         ], 200);
     }
 
+    private function checkRole($request, array $allowedRoles)
+    {
+        $user = $request->user();
+        if (!$user) return false;
+        $user->loadMissing('role');
+        $roleName = strtolower($user->role->nama_role ?? '');
+        return in_array($roleName, $allowedRoles);
+    }
+
     /**
      * Store a newly created resource in storage.
      */
@@ -102,6 +111,10 @@ class PeminjamanController extends Controller
      */
     public function update(Request $request, string $id)
     {
+        if (!$this->checkRole($request, ['admin', 'petugas', 'pengelola'])) {
+            return response()->json(['status' => 'error', 'message' => 'Akses ditolak.'], 403);
+        }
+
         $peminjaman = Peminjaman::query()->find($id);
 
         if (!$peminjaman) {
@@ -113,7 +126,7 @@ class PeminjamanController extends Controller
 
         $request->validate([
             'tanggal_kembali' => 'required|date|date_format:Y-m-d',
-            'status' => 'required|in:Dipinjam,Dikembalikan',
+            'status' => 'required|in:Dipinjam,Selesai,Dikembalikan',
         ]);
 
         $peminjaman->update([
@@ -127,14 +140,18 @@ class PeminjamanController extends Controller
             'status' => 'success',
             'message' => 'Peminjaman berhasil diperbarui',
             'data' => $peminjaman,
-        ], 201);
+        ], 200);
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
+        if (!$this->checkRole($request, ['admin'])) {
+            return response()->json(['status' => 'error', 'message' => 'Akses ditolak. Petugas tidak diizinkan menghapus peminjaman.'], 403);
+        }
+
         $peminjaman = Peminjaman::query()->find($id);
 
         if (!$peminjaman) {
@@ -144,11 +161,14 @@ class PeminjamanController extends Controller
             ], 404);
         }
 
+        // Hapus pengembalian terkait agar tidak kena FK constraint
+        \DB::table('pengembalian')->where('id_peminjaman', $id)->delete();
+
         $peminjaman->delete();
 
         return response()->json([
             'status' => 'success',
             'message' => 'Peminjaman berhasil dihapus',
-        ], 201);
+        ], 200);
     }
 }

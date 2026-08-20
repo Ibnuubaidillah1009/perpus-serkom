@@ -16,12 +16,14 @@ import { FiPlus } from "react-icons/fi";
 export default function BukuPage() {
   const { getRoleName } = useAuthStore();
   const role = getRoleName();
-  const canAdd = role === "admin" || role === "pengelola";
-  const canEdit = role === "admin";
+  const canAdd = role === "admin" || role === "petugas";
+  const canEdit = role === "admin" || role === "petugas";
+  const canDelete = role === "admin";
 
   const [data, setData] = useState<Buku[]>([]);
   const [kategoriList, setKategoriList] = useState<KategoriBuku[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editItem, setEditItem] = useState<Buku | null>(null);
   const [form, setForm] = useState({
@@ -92,8 +94,15 @@ export default function BukuPage() {
 
   const handleDelete = async (item: Buku) => {
     if (!confirm(`Hapus buku "${item.judul_buku}"?`)) return;
-    await api.delete(`/buku/${item.id}`);
-    fetchData();
+    try {
+      await api.delete(`/buku/${item.id}`);
+      alert(`Buku "${item.judul_buku}" berhasil dihapus.`);
+      fetchData();
+    } catch (error: any) {
+      const msg = error?.response?.data?.message ?? "Gagal menghapus buku.";
+      alert(`Error: ${msg}`);
+      console.error("Gagal menghapus data", error);
+    }
   };
 
   const toggleKategori = (id: number) => {
@@ -104,6 +113,13 @@ export default function BukuPage() {
         : [...prev.kategori_id, id],
     }));
   };
+
+  const filteredData = data.filter(
+    (b) =>
+      b.judul_buku.toLowerCase().includes(search.toLowerCase()) ||
+      b.penulis.toLowerCase().includes(search.toLowerCase()) ||
+      b.penerbit.toLowerCase().includes(search.toLowerCase())
+  );
 
   const columns: Column<Buku>[] = [
     { key: "judul_buku", header: "Judul Buku" },
@@ -140,15 +156,26 @@ export default function BukuPage() {
         )}
       </div>
 
+      {/* Search Input */}
+      <div className="mb-4">
+        <input
+          type="text"
+          placeholder="Cari judul, penulis, atau penerbit..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full max-w-md rounded-xl border border-gray-200 px-4 py-2.5 text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 bg-white"
+        />
+      </div>
+
       {/* Table */}
       <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
         <DataTable
           columns={columns}
-          data={data}
+          data={filteredData}
           isLoading={loading}
-          showActions={canEdit}
-          onEdit={(row) => openEdit(row as unknown as Buku)}
-          onDelete={(row) => handleDelete(row as unknown as Buku)}
+          showActions={canEdit || canDelete}
+          onEdit={canEdit ? (row) => openEdit(row as unknown as Buku) : undefined}
+          onDelete={canDelete ? (row) => handleDelete(row as unknown as Buku) : undefined}
         />
       </div>
 

@@ -20,11 +20,24 @@ class BukuController extends Controller
         ], 200);
     }
 
+    private function checkRole($request, array $allowedRoles)
+    {
+        $user = $request->user();
+        if (!$user) return false;
+        $user->loadMissing('role');
+        $roleName = strtolower($user->role->nama_role ?? '');
+        return in_array($roleName, $allowedRoles);
+    }
+
     /**
      * Store a newly created resource in storage.
      */
     public function store(Request $request)
     {
+        if (!$this->checkRole($request, ['admin', 'petugas', 'pengelola'])) {
+            return response()->json(['status' => 'error', 'message' => 'Akses ditolak. Peran Anda tidak diizinkan.'], 403);
+        }
+
         $request->validate([
             'judul_buku' => 'required|string',
             'penulis' => 'required|string',
@@ -79,6 +92,10 @@ class BukuController extends Controller
      */
     public function update(Request $request, string $id)
     {
+        if (!$this->checkRole($request, ['admin', 'petugas', 'pengelola'])) {
+            return response()->json(['status' => 'error', 'message' => 'Akses ditolak. Peran Anda tidak diizinkan.'], 403);
+        }
+
         $buku = Buku::find($id);
 
         if (!$buku) {
@@ -120,8 +137,12 @@ class BukuController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
+        if (!$this->checkRole($request, ['admin'])) {
+            return response()->json(['status' => 'error', 'message' => 'Akses ditolak. Petugas dan Peminjam tidak diizinkan menghapus buku.'], 403);
+        }
+
         $buku = Buku::find($id);
 
         if (!$buku) {
@@ -131,6 +152,12 @@ class BukuController extends Controller
             ], 404);
         }
 
+        // Hapus pengembalian & peminjaman terkait agar tidak kena FK constraint
+        $peminjamanIds = $buku->peminjaman()->pluck('id');
+        \DB::table('pengembalian')->whereIn('id_peminjaman', $peminjamanIds)->delete();
+        $buku->peminjaman()->delete();
+
+        // Lepas relasi pivot kategori
         $buku->kategori()->detach();
 
         $buku->delete();

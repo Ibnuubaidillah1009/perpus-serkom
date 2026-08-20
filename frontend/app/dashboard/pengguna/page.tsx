@@ -79,22 +79,29 @@ export default function PenggunaPage() {
     try {
       if (editItem) {
         await api.put(`/pengguna/${editItem.id}`, payload);
+        alert("Pengguna berhasil diperbarui.");
       } else {
         await api.post("/pengguna", payload);
+        alert("Pengguna berhasil ditambahkan.");
       }
       setModalOpen(false);
       fetchData();
-    } catch (error) {
+    } catch (error: any) {
+      const msg = error?.response?.data?.message ?? "Gagal menyimpan data pengguna. Silakan periksa kembali input Anda.";
+      alert(`Error: ${msg}`);
       console.error("Gagal menyimpan data", error);
     }
   };
 
   const handleDelete = async (item: User) => {
-    if (!confirm(`Hapus pengguna "${item.username}"?`)) return;
+    if (!confirm(`Hapus pengguna "${item.username}"?\n\nCatatan: seluruh data peminjaman milik pengguna ini juga akan ikut terhapus.`)) return;
     try {
       await api.delete(`/pengguna/${item.id}`);
+      alert(`Pengguna "${item.username}" berhasil dihapus.`);
       fetchData();
-    } catch (error) {
+    } catch (error: any) {
+      const msg = error?.response?.data?.message ?? "Gagal menghapus pengguna. Silakan coba lagi.";
+      alert(`Error: ${msg}`);
       console.error("Gagal menghapus data", error);
     }
   };

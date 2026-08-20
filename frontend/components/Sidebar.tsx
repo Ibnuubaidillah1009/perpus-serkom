@@ -39,9 +39,11 @@ function getMenuByRole(role: string | null): MenuItem[] {
         ...base,
         { label: "Buku", href: "/dashboard/buku", icon: <FiBook /> },
         { label: "Kategori Buku", href: "/dashboard/kategori", icon: <FiLayers /> },
+        { label: "Peminjaman", href: "/dashboard/peminjaman", icon: <FiRepeat /> },
         { label: "Laporan", href: "/dashboard/laporan", icon: <FiFileText /> },
         { label: "Kelola Pengguna", href: "/dashboard/pengguna", icon: <FiUsers /> },
       ];
+    case "petugas":
     case "pengelola":
       return [
         ...base,
@@ -52,8 +54,8 @@ function getMenuByRole(role: string | null): MenuItem[] {
     case "peminjam":
     default:
       return [
-        { label: "Katalog Buku", href: "/dashboard/katalog", icon: <FiBookOpen /> },
-        { label: "Riwayat Peminjaman", href: "/dashboard/riwayat", icon: <FiClock /> },
+        { label: "Pinjam Buku", href: "/dashboard/katalog", icon: <FiBookOpen /> },
+        { label: "Peminjaman", href: "/dashboard/riwayat", icon: <FiClock /> },
       ];
   }
 }
@@ -107,12 +109,12 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           {/* Avatar */}
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary shadow-lg shadow-primary/20">
             <span className="text-xl font-bold text-white">
-              {user?.nama?.charAt(0)?.toUpperCase() ?? "U"}
+              {user?.username?.charAt(0)?.toUpperCase() ?? "U"}
             </span>
           </div>
 
           <h3 className="mt-3 text-sm font-semibold text-gray-800 text-center">
-            {user?.nama ?? "Pengguna"}
+            {user?.username ?? "Pengguna"}
           </h3>
           <span className="mt-1 inline-flex rounded-full bg-primary/10 px-3 py-0.5 text-xs font-medium capitalize text-primary">
             {role ?? "—"}

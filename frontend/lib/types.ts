@@ -16,7 +16,7 @@ export interface Role {
   nama_role: string;
 }
 
-export type RoleName = "admin" | "pengelola" | "peminjam" | "siswa";
+export type RoleName = "admin" | "petugas" | "peminjam";
 
 export interface User {
   id: number;
@@ -31,7 +31,8 @@ export interface User {
 }
 
 export interface LoginPayload {
-  username: string;
+  email?: string;
+  username?: string;
   password: string;
 }
 
@@ -49,6 +50,7 @@ export interface DashboardStats {
   total_buku: number;
   total_anggota: number;
   buku_dipinjam: number;
+  buku_dikembalikan?: number;
 }
 
 // ─── Buku ────────────────────────────────────────
@@ -73,7 +75,7 @@ export interface Peminjaman {
   id_buku: number;
   tanggal_pinjam: string;
   tanggal_kembali: string;
-  status: "Dipinjam" | "Dikembalikan";
+  status: "Dipinjam" | "Selesai" | "Dikembalikan";
   buku?: Buku;
   anggota?: User;
 }
@@ -88,4 +90,5 @@ export interface Pengembalian {
 }
 
 // ─── Laporan ─────────────────────────────────────
-export type Laporan = Pengembalian;
+export type Laporan = Peminjaman;
+

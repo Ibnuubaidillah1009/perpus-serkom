@@ -15,11 +15,13 @@ import { FiPlus } from "react-icons/fi";
 export default function KategoriPage() {
   const { getRoleName } = useAuthStore();
   const role = getRoleName();
-  const canAdd = role === "admin" || role === "pengelola";
-  const canEdit = role === "admin";
+  const canAdd = role === "admin" || role === "petugas";
+  const canEdit = role === "admin" || role === "petugas";
+  const canDelete = role === "admin";
 
   const [data, setData] = useState<KategoriBuku[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editItem, setEditItem] = useState<KategoriBuku | null>(null);
   const [namaKategori, setNamaKategori] = useState("");
@@ -54,20 +56,39 @@ export default function KategoriPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (editItem) {
-      await api.put(`/kategori/${editItem.id}`, { nama_kategori: namaKategori });
-    } else {
-      await api.post("/kategori", { nama_kategori: namaKategori });
+    try {
+      if (editItem) {
+        await api.put(`/kategori/${editItem.id}`, { nama_kategori: namaKategori });
+        alert("Kategori berhasil diperbarui.");
+      } else {
+        await api.post("/kategori", { nama_kategori: namaKategori });
+        alert("Kategori berhasil ditambahkan.");
+      }
+      setModalOpen(false);
+      fetchData();
+    } catch (error: any) {
+      const msg = error?.response?.data?.message ?? "Gagal menyimpan kategori.";
+      alert(`Error: ${msg}`);
+      console.error("Gagal menyimpan data", error);
     }
-    setModalOpen(false);
-    fetchData();
   };
 
   const handleDelete = async (item: KategoriBuku) => {
     if (!confirm(`Hapus kategori "${item.nama_kategori}"?`)) return;
-    await api.delete(`/kategori/${item.id}`);
-    fetchData();
+    try {
+      await api.delete(`/kategori/${item.id}`);
+      alert(`Kategori "${item.nama_kategori}" berhasil dihapus.`);
+      fetchData();
+    } catch (error: any) {
+      const msg = error?.response?.data?.message ?? "Gagal menghapus kategori.";
+      alert(`Error: ${msg}`);
+      console.error("Gagal menghapus data", error);
+    }
   };
+
+  const filteredData = data.filter((k) =>
+    k.nama_kategori.toLowerCase().includes(search.toLowerCase())
+  );
 
   const columns: Column<KategoriBuku>[] = [
     { key: "nama_kategori", header: "Nama Kategori" },
@@ -90,14 +111,25 @@ export default function KategoriPage() {
         )}
       </div>
 
+      {/* Search Input */}
+      <div className="mb-4">
+        <input
+          type="text"
+          placeholder="Cari nama kategori..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full max-w-md rounded-xl border border-gray-200 px-4 py-2.5 text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 bg-white"
+        />
+      </div>
+
       <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
         <DataTable
           columns={columns}
-          data={data}
+          data={filteredData}
           isLoading={loading}
-          showActions={canEdit}
-          onEdit={(row) => openEdit(row as unknown as KategoriBuku)}
-          onDelete={(row) => handleDelete(row as unknown as KategoriBuku)}
+          showActions={canEdit || canDelete}
+          onEdit={canEdit ? (row) => openEdit(row as unknown as KategoriBuku) : undefined}
+          onDelete={canDelete ? (row) => handleDelete(row as unknown as KategoriBuku) : undefined}
         />
       </div>
 

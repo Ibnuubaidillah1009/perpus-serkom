@@ -64,21 +64,26 @@ export default function DashboardPage() {
           ))}
         </div>
       ) : (
-        <div className="stagger-children grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <StatCard
-            icon={<FiBook />}
-            value={stats?.total_buku ?? 0}
-            label="Total Buku"
-          />
+        <div className="stagger-children grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             icon={<FiUsers />}
             value={stats?.total_anggota ?? 0}
-            label="Total Anggota"
+            label="Anggota"
+          />
+          <StatCard
+            icon={<FiBook />}
+            value={stats?.total_buku ?? 0}
+            label="Buku"
           />
           <StatCard
             icon={<FiRepeat />}
             value={stats?.buku_dipinjam ?? 0}
-            label="Buku Dipinjam"
+            label="Dipinjam"
+          />
+          <StatCard
+            icon={<FiDollarSign />}
+            value={stats?.buku_dikembalikan ?? 0}
+            label="Dikembalikan"
           />
         </div>
       )}

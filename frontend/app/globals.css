@@ -98,8 +98,26 @@ body {
 .stagger-children > *:nth-child(5) { animation-delay: 320ms; }
 .stagger-children > *:nth-child(6) { animation-delay: 400ms; }
 
-@media print{
-  nav {
+/* ─── Print Styles ─── */
+@media print {
+  /* Sembunyikan sidebar, topbar, tombol, dan filter saat cetak */
+  nav,
+  aside,
+  header,
+  .print\:hidden {
     display: none !important;
   }
+
+  /* Pastikan body tidak ada margin ekstra */
+  body {
+    padding: 1.5cm !important;
+    margin: 0 !important;
+  }
+}
+
+/* @page margin: 0 → menghilangkan header/footer bawaan browser
+   (baris yang menampilkan URL dan judul tab) saat mencetak */
+@page {
+  margin: 0;
+  size: A4;
 }

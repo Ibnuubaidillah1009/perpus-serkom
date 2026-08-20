@@ -2,129 +2,196 @@
 
 import React, { useEffect, useState, type FormEvent } from "react";
 import api from "@/lib/axios";
-import type { ApiResponse, Peminjaman, User, Buku } from "@/lib/types";
+import type { ApiResponse, Peminjaman } from "@/lib/types";
 import { useAuthStore } from "@/lib/auth-store";
 import DataTable, { type Column } from "@/components/DataTable";
 import FormModal from "@/components/FormModal";
-import { FiPlus } from "react-icons/fi";
 
 export default function PeminjamanPage() {
   const { getRoleName } = useAuthStore();
   const role = getRoleName();
-  const canEdit = false;
+
+  // Sesuai requirement soal:
+  // Admin dan Petugas dapat mengedit peminjaman.
+  // Hanya Admin yang dapat menghapus peminjaman.
+  const canEdit = role === "admin" || role === "petugas";
+  const canDelete = role === "admin";
 
   const [data, setData] = useState<Peminjaman[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
-  const [books, setBooks] = useState<Buku[]>([]);
   const [loading, setLoading] = useState(true);
-  
+  const [search, setSearch] = useState("");
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editItem, setEditItem] = useState<Peminjaman | null>(null);
-  
+
   const [form, setForm] = useState({
-    id_anggota: "",
-    id_buku: "",
-    tanggal_pinjam: "",
     tanggal_kembali: "",
     status: "Dipinjam",
   });
 
+  /**
+   * Mengambil seluruh data peminjaman
+   */
   const fetchData = async () => {
     setLoading(true);
+
     try {
-      const { data: res } = await api.get<ApiResponse<Peminjaman[]>>("/peminjaman");
-      setData(res.data);
-    } catch {
-      // ignore
+      const { data: res } = await api.get<ApiResponse<Peminjaman[]>>(
+        "/peminjaman"
+      );
+
+      setData(res.data ?? []);
+    } catch (error) {
+      console.error("Gagal mengambil data peminjaman:", error);
+
+      alert("Gagal mengambil data peminjaman.");
+      setData([]);
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchDependencies = async () => {
-    if (canEdit) {
-      try {
-        const [usersRes, booksRes] = await Promise.all([
-          api.get<ApiResponse<User[]>>("/pengguna"),
-          api.get<ApiResponse<Buku[]>>("/buku")
-        ]);
-        setUsers(usersRes.data.data);
-        setBooks(booksRes.data.data);
-      } catch {
-        // ignore
-      }
-    }
-  };
-
+  /**
+   * Ambil data ketika halaman pertama kali dibuka
+   */
   useEffect(() => {
     fetchData();
-    fetchDependencies();
-  }, [canEdit]);
+  }, []);
 
-  const openCreate = () => {
-    setEditItem(null);
-    setForm({
-      id_anggota: "",
-      id_buku: "",
-      tanggal_pinjam: new Date().toISOString().split("T")[0],
-      tanggal_kembali: "",
-      status: "Dipinjam"
-    });
-    setModalOpen(true);
-  };
-
+  /**
+   * Membuka modal edit
+   */
   const openEdit = (item: Peminjaman) => {
     setEditItem(item);
+
     setForm({
-      id_anggota: String(item.id_anggota),
-      id_buku: String(item.id_buku),
-      tanggal_pinjam: item.tanggal_pinjam,
-      tanggal_kembali: item.tanggal_kembali,
-      status: item.status,
+      tanggal_kembali: item.tanggal_kembali ?? "",
+      status: item.status ?? "Dipinjam",
     });
+
     setModalOpen(true);
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const payload = {
-      ...form,
-      id_anggota: Number(form.id_anggota),
-      id_buku: Number(form.id_buku),
-    };
+  /**
+   * Menutup modal dan membersihkan state
+   */
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditItem(null);
 
-    if (editItem) {
+    setForm({
+      tanggal_kembali: "",
+      status: "Dipinjam",
+    });
+  };
+
+  /**
+   * Submit edit peminjaman
+   *
+   * Sesuai soal:
+   * - Peminjam tidak dapat diubah
+   * - Buku tidak dapat diubah
+   * - Tanggal pinjam tidak dapat diubah
+   * - Hanya tanggal kembali dan status yang dapat diubah
+   */
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (!editItem) return;
+
+    try {
       await api.put(`/peminjaman/${editItem.id}`, {
         tanggal_kembali: form.tanggal_kembali,
         status: form.status,
       });
-    } else {
-      await api.post("/peminjaman", payload);
+
+      alert("Data peminjaman berhasil diperbarui.");
+
+      closeModal();
+      await fetchData();
+    } catch (error) {
+      console.error("Gagal memperbarui peminjaman:", error);
+
+      alert("Gagal memperbarui data peminjaman.");
     }
-
-    setModalOpen(false);
-    fetchData();
   };
 
+  /**
+   * Hapus peminjaman
+   *
+   * Sesuai soal:
+   * - Admin dapat menghapus
+   * - Petugas tidak dapat menghapus
+   */
   const handleDelete = async (item: Peminjaman) => {
-    if (!confirm("Hapus data peminjaman ini?")) return;
-    await api.delete(`/peminjaman/${item.id}`);
-    fetchData();
+    const confirmed = window.confirm(
+      "Apakah Anda yakin ingin menghapus data peminjaman ini?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await api.delete(`/peminjaman/${item.id}`);
+
+      alert("Data peminjaman berhasil dihapus.");
+
+      await fetchData();
+    } catch (error) {
+      console.error("Gagal menghapus peminjaman:", error);
+
+      alert("Gagal menghapus data peminjaman.");
+    }
   };
 
+  /**
+   * Search peminjaman berdasarkan:
+   * - Nama peminjam
+   * - Judul buku
+   * - Status
+   */
+  const searchValue = search.trim().toLowerCase();
+
+  const filteredData = data.filter((peminjaman) => {
+    const namaPeminjam =
+      peminjaman.anggota?.username?.toLowerCase() ?? "";
+
+    const judulBuku =
+      peminjaman.buku?.judul_buku?.toLowerCase() ?? "";
+
+    const status =
+      peminjaman.status?.toLowerCase() ?? "";
+
+    return (
+      namaPeminjam.includes(searchValue) ||
+      judulBuku.includes(searchValue) ||
+      status.includes(searchValue)
+    );
+  });
+
+  /**
+   * Kolom DataTable
+   */
   const columns: Column<Peminjaman>[] = [
     {
       key: "anggota",
       header: "Peminjam",
-      render: (row) => row.anggota?.nama ?? "-",
+      render: (row) => row.anggota?.username ?? "-",
     },
     {
       key: "buku",
       header: "Buku",
       render: (row) => row.buku?.judul_buku ?? "-",
     },
-    { key: "tanggal_pinjam", header: "Tgl Pinjam" },
-    { key: "tanggal_kembali", header: "Tgl Kembali" },
+    {
+      key: "tanggal_pinjam",
+      header: "Tgl Pinjam",
+      render: (row) => row.tanggal_pinjam ?? "-",
+    },
+    {
+      key: "tanggal_kembali",
+      header: "Tgl Kembali",
+      render: (row) => row.tanggal_kembali ?? "-",
+    },
     {
       key: "status",
       header: "Status",
@@ -142,127 +209,146 @@ export default function PeminjamanPage() {
     },
   ];
 
-  const inputCls = "w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 bg-white";
+  const inputCls =
+    "w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 
   return (
     <div className="animate-fade-in">
+      {/* Header */}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Data Peminjaman</h1>
-          <p className="mt-1 text-sm text-gray-500">Kelola transaksi peminjaman buku</p>
+          <h1 className="text-2xl font-bold text-gray-800">
+            Data Peminjaman
+          </h1>
+
+          <p className="mt-1 text-sm text-gray-500">
+            Kelola transaksi peminjaman buku
+          </p>
         </div>
-        {canEdit && (
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-primary shadow-md shadow-accent/20 transition-all hover:bg-accent-hover hover:shadow-lg"
-          >
-            <FiPlus className="text-lg" /> Tambah Peminjaman
-          </button>
-        )}
       </div>
 
-      <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
-        <DataTable<Peminjaman>
-          columns={columns}
-          data={data}
-          isLoading={loading}
-          showActions={canEdit}
-          onEdit={openEdit}
-          onDelete={handleDelete}
+      {/* Search */}
+      <div className="mb-4">
+        <input
+          type="text"
+          placeholder="Cari peminjam, judul buku, atau status..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full max-w-md rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </div>
 
+      {/* Table */}
+      <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+        <DataTable<Peminjaman>
+          columns={columns}
+          data={filteredData}
+          isLoading={loading}
+          showActions={canEdit || canDelete}
+          onEdit={canEdit ? openEdit : undefined}
+          onDelete={canDelete ? handleDelete : undefined}
+        />
+      </div>
+
+      {/* Edit Modal */}
       <FormModal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editItem ? "Edit Peminjaman" : "Tambah Peminjaman"}
+        onClose={closeModal}
+        title="Edit Peminjaman"
       >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          {!editItem && (
-            <>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">Anggota Peminjam</label>
-                <select
-                  value={form.id_anggota}
-                  onChange={(e) => setForm((p) => ({ ...p, id_anggota: e.target.value }))}
-                  required
-                  className={inputCls}
-                >
-                  <option value="" disabled>Pilih Anggota</option>
-                  {users.filter(u => u.role?.nama_role.toLowerCase() === 'siswa' || u.role?.nama_role.toLowerCase() === 'peminjam').map(u => (
-                    <option key={u.id} value={u.id}>{u.nama} ({u.username})</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">Buku</label>
-                <select
-                  value={form.id_buku}
-                  onChange={(e) => setForm((p) => ({ ...p, id_buku: e.target.value }))}
-                  required
-                  className={inputCls}
-                >
-                  <option value="" disabled>Pilih Buku</option>
-                  {books.map(b => (
-                    <option key={b.id} value={b.id}>{b.judul_buku} - {b.penulis}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Tanggal Pinjam</label>
-                  <input
-                    type="date"
-                    value={form.tanggal_pinjam}
-                    onChange={(e) => setForm((p) => ({ ...p, tanggal_pinjam: e.target.value }))}
-                    required
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Tanggal Kembali</label>
-                  <input
-                    type="date"
-                    value={form.tanggal_kembali}
-                    onChange={(e) => setForm((p) => ({ ...p, tanggal_kembali: e.target.value }))}
-                    required
-                    className={inputCls}
-                    min={form.tanggal_pinjam}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-          {editItem && (
-            <>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">Tanggal Kembali</label>
-                <input
-                  type="date"
-                  value={form.tanggal_kembali}
-                  onChange={(e) => setForm((p) => ({ ...p, tanggal_kembali: e.target.value }))}
-                  required
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">Status</label>
-                <select
-                  value={form.status}
-                  onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
-                  className={inputCls}
-                >
-                  <option value="Dipinjam">Dipinjam</option>
-                  <option value="Dikembalikan">Dikembalikan</option>
-                </select>
-              </div>
-            </>
-          )}
+        <form
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-4"
+        >
+          {/* Peminjam - tidak dapat diedit */}
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+              Peminjam
+            </label>
+
+            <input
+              type="text"
+              value={editItem?.anggota?.username ?? "-"}
+              disabled
+              className="w-full cursor-not-allowed rounded-xl border border-gray-100 bg-gray-50 px-4 py-2.5 text-sm text-gray-500"
+            />
+          </div>
+
+          {/* Buku - tidak dapat diedit */}
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+              Buku
+            </label>
+
+            <input
+              type="text"
+              value={editItem?.buku?.judul_buku ?? "-"}
+              disabled
+              className="w-full cursor-not-allowed rounded-xl border border-gray-100 bg-gray-50 px-4 py-2.5 text-sm text-gray-500"
+            />
+          </div>
+
+          {/* Tanggal Pinjam - tidak dapat diedit */}
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+              Tanggal Pinjam
+            </label>
+
+            <input
+              type="date"
+              value={editItem?.tanggal_pinjam ?? ""}
+              disabled
+              className="w-full cursor-not-allowed rounded-xl border border-gray-100 bg-gray-50 px-4 py-2.5 text-sm text-gray-500"
+            />
+          </div>
+
+          {/* Tanggal Kembali - dapat diedit */}
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+              Tanggal Kembali
+            </label>
+
+            <input
+              type="date"
+              value={form.tanggal_kembali}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  tanggal_kembali: e.target.value,
+                }))
+              }
+              required
+              className={inputCls}
+            />
+          </div>
+
+          {/* Status - dapat diedit */}
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+              Status
+            </label>
+
+            <select
+              value={form.status}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  status: e.target.value,
+                }))
+              }
+              className={inputCls}
+            >
+              <option value="Dipinjam">Dipinjam</option>
+              <option value="Dikembalikan">Dikembalikan</option>
+            </select>
+          </div>
+
+          {/* Submit */}
           <button
             type="submit"
             className="mt-2 w-full rounded-xl bg-accent py-2.5 text-sm font-bold text-primary shadow-md transition-all hover:bg-accent-hover hover:shadow-lg"
           >
-            {editItem ? "Perbarui" : "Simpan"}
+            Perbarui
           </button>
         </form>
       </FormModal>

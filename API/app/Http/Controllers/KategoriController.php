@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Models\KategoriBuku;
 
 class KategoriController extends Controller
@@ -20,11 +21,24 @@ class KategoriController extends Controller
         ], 200);
     }
 
+    private function checkRole($request, array $allowedRoles)
+    {
+        $user = $request->user();
+        if (!$user) return false;
+        $user->loadMissing('role');
+        $roleName = strtolower($user->role->nama_role ?? '');
+        return in_array($roleName, $allowedRoles);
+    }
+
     /**
      * Store a newly created resource in storage.
      */
     public function store(Request $request)
     {
+        if (!$this->checkRole($request, ['admin', 'petugas', 'pengelola'])) {
+            return response()->json(['status' => 'error', 'message' => 'Akses ditolak.'], 403);
+        }
+
         $request->validate([
             'nama_kategori' => 'required|string|max:100',
         ]);
@@ -65,6 +79,10 @@ class KategoriController extends Controller
      */
     public function update(Request $request, string $id)
     {
+        if (!$this->checkRole($request, ['admin', 'petugas', 'pengelola'])) {
+            return response()->json(['status' => 'error', 'message' => 'Akses ditolak.'], 403);
+        }
+
         $kategori = KategoriBuku::find($id);
 
         if (!$kategori) {
@@ -74,7 +92,7 @@ class KategoriController extends Controller
             ]);
         }
 
-    $request->validate([
+        $request->validate([
             'nama_kategori' => 'required|string|max:100',
         ]);
 
@@ -92,8 +110,12 @@ class KategoriController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
+        if (!$this->checkRole($request, ['admin'])) {
+            return response()->json(['status' => 'error', 'message' => 'Akses ditolak. Petugas tidak diizinkan menghapus kategori.'], 403);
+        }
+
         $kategori = KategoriBuku::find($id);
 
         if (!$kategori) {
@@ -102,6 +124,9 @@ class KategoriController extends Controller
                 'message' => 'Kategori tidak ditemukan',
             ]);
         }
+
+        // Lepas relasi pivot buku_kategori agar tidak kena FK constraint
+        \DB::table('buku_kategori')->where('id_kategori', $kategori->id)->delete();
 
         $kategori->delete();
 

@@ -40,7 +40,7 @@ export default function Topbar({ onToggleSidebar }: TopbarProps) {
         <div className="hidden items-center gap-2.5 sm:flex">
           <div className="text-right">
             <p className="text-sm font-medium leading-tight text-white">
-              Hi, {user?.nama ?? "Pengguna"}
+              Hi, {user?.username ?? "Pengguna"}
             </p>
           </div>
         </div>

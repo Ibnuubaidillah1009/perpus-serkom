@@ -9,9 +9,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Perpustakaan Digital — Sistem Manajemen Perpustakaan",
+  title: "Perpustakaan Digital",
   description:
-    "Sistem manajemen perpustakaan digital untuk mengelola koleksi buku, peminjaman, pengembalian, dan laporan secara efisien.",
+    "Sistem manajemen perpustakaan digital untuk mengelola koleksi buku, peminjaman, dan laporan.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

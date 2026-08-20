@@ -51,16 +51,29 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $request->validate([
-            'email' => 'required|string',
+            'email' => 'nullable|string',
+            'username' => 'nullable|string',
             'password' => 'required|min:8|string',
         ]);
 
-        $user = User::query()->where('email', $request->email)->first();
+        $loginInput = $request->email ?? $request->username;
+
+        if (!$loginInput) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Email atau username wajib diisi'
+            ], 422);
+        }
+
+        $user = User::query()
+            ->where('email', $loginInput)
+            ->orWhere('username', $loginInput)
+            ->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Email atau password salah'
+                'message' => 'Email/username atau password salah'
             ], 401);
         }
 
@@ -69,7 +82,7 @@ class AuthController extends Controller
         return response()->json([
             'status' => 'success',  
             'message' => 'Login berhasil',  
-            'data' => $user,  
+            'data' => $user->load('role'),  
             'token' => $token,  
         ]);
     }
